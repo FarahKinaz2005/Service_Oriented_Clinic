@@ -9,8 +9,8 @@ export const metadata = {
 // Shared shell (owned by M1). Teammates add their links to the nav.
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body>
+        <html lang="en" suppressHydrationWarning>
+      <body suppressHydrationWarning>
         <header className="topbar">
           <Link href="/" className="brand">CS425 Clinic <span>SOC</span></Link>
           <nav>
