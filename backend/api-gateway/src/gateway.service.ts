@@ -1,0 +1,67 @@
+import {
+  BadGatewayException, HttpException, Injectable, InternalServerErrorException, ServiceUnavailableException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Request, Response as ExpressResponse } from 'express';
+
+// Only predefined destinations can be reached through the gateway.
+const SERVICES = {
+  doctors: 'DOCTORS_SERVICE_URL',
+  'medical-services': 'MEDICAL_SERVICES_URL',
+} as const;
+export type ServiceName = keyof typeof SERVICES;
+
+@Injectable()
+export class GatewayService {
+  constructor(private readonly config: ConfigService) {}
+
+  // Forwards method, path, query string, JSON body and the Authorization header.
+  async forward(service: ServiceName, req: Request, res?: ExpressResponse) {
+    const baseUrl = this.config.get<string>(SERVICES[service]);
+    if (!baseUrl) throw new InternalServerErrorException(`Missing ${SERVICES[service]}`);
+
+    const url = `${baseUrl.replace(/\/$/, '')}${req.originalUrl}`;
+    const hasBody = !['GET', 'HEAD', 'DELETE'].includes(req.method);
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (req.headers.authorization) headers.Authorization = req.headers.authorization;
+
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: req.method,
+        headers,
+        body: hasBody ? JSON.stringify(req.body ?? {}) : undefined,
+        signal: AbortSignal.timeout(8000),
+      });
+    } catch {
+      throw new ServiceUnavailableException(`${service} service is unavailable`);
+    }
+
+    let result: unknown;
+    try {
+      result = await response.json();
+    } catch {
+      throw new BadGatewayException(`${service} service returned an invalid response`);
+    }
+    if (!response.ok) throw new HttpException(result as object, response.status);
+    res?.status(response.status); // keep the service's status code (e.g. 201 Created)
+    return result;
+  }
+
+  // Used by GET /health: checks every service the gateway knows.
+  async healthAll() {
+    const out: Record<string, string> = { gateway: 'up' };
+    await Promise.all(
+      (Object.keys(SERVICES) as ServiceName[]).map(async name => {
+        const baseUrl = this.config.get<string>(SERVICES[name]);
+        try {
+          const r = await fetch(`${baseUrl}/health`, { signal: AbortSignal.timeout(4000) });
+          out[name] = r.ok ? 'up' : 'down';
+        } catch {
+          out[name] = 'down';
+        }
+      }),
+    );
+    return out;
+  }
+}
