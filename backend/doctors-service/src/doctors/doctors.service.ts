@@ -114,18 +114,21 @@ export class DoctorsService {
     for (const id of ids) await this.fetchService(id);
   }
 
-  private async fetchService(id: number): Promise<MedicalService> {
+   private async fetchService(id: number): Promise<MedicalService> {
     const base = this.config.get<string>('MEDICAL_SERVICES_URL');
     if (!base) throw new ServiceUnavailableException('MEDICAL_SERVICES_URL is not set');
 
+    const url = `${base.trim().replace(/\/$/, '')}/medical-services/${id}`;
     let res: Response;
     try {
-      res = await fetch(`${base.replace(/\/$/, '')}/medical-services/${id}`, { signal: AbortSignal.timeout(5000) });
-    } catch {
-      throw new ServiceUnavailableException('medical-services-service is unavailable');
+      res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    } catch (err) {
+      const e = err as Error & { cause?: unknown };
+      console.error(`[doctors-service] fetch ${url} failed:`, e.name, e.message, e.cause);
+      throw new ServiceUnavailableException(`medical-services-service is unavailable (${e.name}: ${e.message})`);
     }
     if (res.status === 404) throw new BadRequestException(`Medical service ${id} does not exist`);
-    if (!res.ok) throw new ServiceUnavailableException('medical-services-service returned an error');
+    if (!res.ok) throw new ServiceUnavailableException(`medical-services-service returned ${res.status}`);
     return (await res.json()) as MedicalService;
   }
 }
