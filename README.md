@@ -1,14 +1,16 @@
-# CS425 Clinic — M1 (Catalog) starter
+# CS425 Clinic
 
-Clinic booking system for the CS425 team project. This repo contains **M1's part** plus the shared starters M1 owns:
+Clinic booking system for the CS425 team project. This repo contains **M1 (Catalog)** and **M2 (Booking)**, plus the shared gateway and frontend:
 
 | Folder | Owner | Counts for grading? |
 |---|---|---|
 | `backend/doctors-service` | M1 | Yes (microservice 1, `doctors_db`) |
 | `backend/medical-services-service` | M1 | Yes (microservice 2, `medical_services_db`) |
 | `frontend` (Next.js shell + M1 pages) | M1 shell, everyone adds pages | Shell no, M1 pages yes |
-| `backend/api-gateway` | Starter only. M2 owns the team gateway | No |
-| `docs/M1-documentation.md` | M1 | Yes (the 10 required sections) |
+| `backend/appointments-service` | M2 | Yes (microservice 1, `appointments_db`) |
+| `backend/schedule-slots-service` | M2 | Yes (microservice 2, `slots_db`, WebSocket) |
+| `backend/api-gateway` | Team gateway, owned by M2. Everyone adds a controller | No |
+| `docs/M1-documentation.md`, `docs/M2-documentation.md` | M1, M2 | Yes (the 10 required sections) |
 
 Same stack and versions as the labs: NestJS 12 (native ESM, `.js` imports, Node 24), native `mongodb` driver on Atlas, Next.js 16.
 
@@ -20,6 +22,8 @@ Same stack and versions as the labs: NestJS 12 (native ESM, `.js` imports, Node 
 | API Gateway | 4000 |
 | doctors-service | 4101 |
 | medical-services-service | 4102 |
+| appointments-service | 4201 |
+| schedule-slots-service (HTTP + WebSocket) | 4202 |
 
 Teammates: please use 42xx (M2), 43xx (M3), … so nothing collides.
 
@@ -85,3 +89,25 @@ POST | PATCH | DELETE /medical-services[/:id]   admin
 - **JWT format** the guards expect: `{ sub, role: 'patient'|'doctor'|'admin', doctorId? }`, HS256 signed with `JWT_SECRET`. M3 (Auth), please put `doctorId` in doctor tokens.
 - **M2 (Booking):** before creating an appointment, call `GET /doctors/:id/offers/:serviceId`. It returns `offers`, the doctor's days/hours/status, and the service price/duration.
 - **Gateway (M2):** copy `catalog.controller.ts` and the two `SERVICES` entries in `gateway.service.ts` into the team gateway.
+
+## M2 (Booking) — run and test
+
+1. `npm install` in `backend/appointments-service` and `backend/schedule-slots-service`, copy their `.env.example` → `.env`, put the Atlas password in both. Use the **same `JWT_SECRET`** and the **same `INTERNAL_SECRET`** in both (and later in M3/M4).
+2. Gateway `.env`: add `APPOINTMENTS_SERVICE_URL=http://localhost:4201` and `SLOTS_SERVICE_URL=http://localhost:4202`. Frontend `.env.local`: add `NEXT_PUBLIC_SLOTS_WS_URL=http://localhost:4202`.
+3. Start order: medical-services → doctors → **schedule-slots** → **appointments** → gateway → frontend.
+   ```bash
+   cd backend/schedule-slots-service && npm run start:dev
+   cd backend/appointments-service && npm run start:dev
+   ```
+4. `http://localhost:4000/health` should show `appointments` and `slots` as `up`.
+5. Two patients: `node scripts/make-dev-token.mjs patient 5` and `... patient 6`. Open `/book` in a normal window and in a private window, save one token in each.
+6. Pick the same doctor and day in both. Click a slot in one: it turns amber in the other at once. Confirm → appointment created as **Waiting for payment**.
+7. Until M3 is ready, simulate the payment: `node scripts/fake-payment-webhook.mjs <appointmentId>`. Reload `/appointments`: **Confirmed**.
+
+**Deploy:** appointments-service on Vercel like M1. **schedule-slots-service on Render** (WebSockets need a server that stays running; Vercel Functions can't). Full details in `docs/M2-documentation.md`.
+
+### For teammates (M2)
+
+- **M3:** checkout reads `GET /appointments/:id` (price). After Stripe, call `POST {APPOINTMENTS_SERVICE_URL}/webhooks/payment` with header `X-Internal-Secret` and `{ appointmentId, paymentId, status: "paid" | "failed" | "refunded", amount }`. Safe to retry. `409` = appointment was cancelled → refund.
+- **M4:** expose `POST /events` (header `X-Internal-Secret`). You will receive `appointment.booked`, `appointment.confirmed`, `appointment.cancelled` with `data: { appointmentId, patientId, patientName, doctorId, doctorName, serviceName, date, start, startsAt, price, ... }`. For reminders: `GET {APPOINTMENTS_SERVICE_URL}/appointments/upcoming?hours=24` with `X-Internal-Secret`.
+- **Gateway:** copy `booking.controller.ts` as a pattern: one controller per member + your URLs in `SERVICES` in `gateway.service.ts`.
