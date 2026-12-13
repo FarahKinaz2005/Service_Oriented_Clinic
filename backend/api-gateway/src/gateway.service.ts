@@ -6,8 +6,13 @@ import type { Request, Response as ExpressResponse } from 'express';
 
 // Only predefined destinations can be reached through the gateway.
 const SERVICES = {
+  // M1 Catalog
   doctors: 'DOCTORS_SERVICE_URL',
   'medical-services': 'MEDICAL_SERVICES_URL',
+  // M2 Booking
+  appointments: 'APPOINTMENTS_SERVICE_URL',
+  slots: 'SLOTS_SERVICE_URL',
+  // M3..M6: add yours here, plus a controller like booking.controller.ts
 } as const;
 export type ServiceName = keyof typeof SERVICES;
 

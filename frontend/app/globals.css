@@ -18,3 +18,20 @@ h1{margin:10px 0 16px;font-size:clamp(36px,5vw,60px);letter-spacing:-2px;line-he
 .render-tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:1.5px;padding:3px 8px;border-radius:6px;background:#253e50;color:#dae7ed;margin-left:8px;vertical-align:middle}
 textarea{width:100%;background:#0a1624;color:var(--text);font:inherit;font-size:13px;padding:12px;border:1px solid #385067;border-radius:8px;min-height:80px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+/* CS425 Clinic additions (M2 Booking) */
+.token-box{margin:0 0 26px}.token-box input{flex:1;min-width:260px}
+.slot-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;margin-top:6px}
+.slot{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:11px 12px;border-radius:10px;font-size:14px;text-align:left;border:1px solid transparent}
+.slot small{font-size:11px;font-weight:600;opacity:.85}
+.slot.free{background:#173b33;color:#7ff0c8;border-color:#2f6b5c}.slot.free:hover{border-color:var(--primary)}
+.slot.mine{background:var(--primary);color:#09271f;box-shadow:0 0 0 2px #b7f5df}
+.slot.locked{background:#3d3218;color:#f6cd77;border-color:#6b5524}
+.slot.booked,.slot.past{background:#1b2533;color:#6b7c8d;border-color:#26364a}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:10px 0 16px}.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.days{display:flex;gap:8px;flex-wrap:wrap}.days button{padding:8px 12px;font-size:13px}.days button.active{background:var(--primary);color:#09271f}
+.summary{border:1px solid #2f6b5c;background:#0f2a25;border-radius:12px;padding:16px;margin-top:18px}
+.table{width:100%;border-collapse:collapse;font-size:14px}.table th,.table td{padding:12px 10px;border-top:1px solid var(--line);text-align:left}.table th{font-size:12px;color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+.badge.pending_payment{background:#3d3218;color:#f6cd77}.badge.confirmed{background:#173b33;color:#7ff0c8}.badge.cancelled{background:#4c2b35;color:#ffb1ba}
+.error-inline{display:block;color:#ffb1ba;font-size:12px;margin-top:4px}
+.policy h2{margin-top:34px}.policy li{margin:6px 0;color:#c8d6e2}
+.legend i.slot{padding:0;border-width:1px}

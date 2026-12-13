@@ -51,12 +51,15 @@ export default async function DoctorProfile({ params }: { params: Promise<{ id: 
               {services.map(s => (
                 <li key={s.id}>
                   <div><strong>{s.name}</strong><small>{s.category} · {s.durationMinutes} min</small></div>
-                  <span className="price">{s.price.toLocaleString()} EGP</span>
+                  <span className="row">
+                    <span className="price">{s.price.toLocaleString()} EGP</span>
+                    <Link href={`/book?doctorId=${doctor.id}&serviceId=${s.id}`}><button>Book</button></Link>
+                  </span>
                 </li>
               ))}
             </ul>
           ) : <p className="muted">No services linked.</p>}
-          {/* M2 (Booking) links here: /book?doctorId=..&serviceId=.. */}
+          <p className="note"><Link href={`/doctors/${doctor.id}/schedule`} className="accent">This week&apos;s schedule →</Link></p>
         </section>
       </div>
       <p className="note"><Link href="/doctors">← All doctors</Link></p>
