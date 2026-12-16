@@ -12,7 +12,10 @@ const SERVICES = {
   // M2 Booking
   appointments: 'APPOINTMENTS_SERVICE_URL',
   slots: 'SLOTS_SERVICE_URL',
-  // M3..M6: add yours here, plus a controller like booking.controller.ts
+  // M5
+  'support-tickets': 'SUPPORT_SERVICE_URL',
+  'health-quiz': 'QUIZ_SERVICE_URL',
+  // M3, M4, M6: add yours here, plus a controller like booking.controller.ts
 } as const;
 export type ServiceName = keyof typeof SERVICES;
 
@@ -21,7 +24,8 @@ export class GatewayService {
   constructor(private readonly config: ConfigService) {}
 
   // Forwards method, path, query string, JSON body and the Authorization header.
-  async forward(service: ServiceName, req: Request, res?: ExpressResponse) {
+  // timeoutMs: 8 s by default. M5's long-polling route passes 30 s, because the service holds it open up to 25 s.
+  async forward(service: ServiceName, req: Request, res?: ExpressResponse, timeoutMs = 8000) {
     const baseUrl = this.config.get<string>(SERVICES[service]);
     if (!baseUrl) throw new InternalServerErrorException(`Missing ${SERVICES[service]}`);
 
@@ -36,7 +40,7 @@ export class GatewayService {
         method: req.method,
         headers,
         body: hasBody ? JSON.stringify(req.body ?? {}) : undefined,
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch {
       throw new ServiceUnavailableException(`${service} service is unavailable`);
