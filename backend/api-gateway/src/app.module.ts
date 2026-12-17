@@ -4,14 +4,16 @@ import { BookingController } from './booking.controller.js';
 import { CatalogController } from './catalog.controller.js';
 import { GatewayService } from './gateway.service.js';
 import { HealthController } from './health.controller.js';
+import { SupportQuizController } from './support-quiz.controller.js';
 
 // Team API Gateway (owned by M2). Each member adds one controller for their routes
 // and their service URLs in GatewayService.SERVICES.
 //   M1: CatalogController  (/doctors, /medical-services)
 //   M2: BookingController  (/appointments, /slots)
+//   M5: SupportQuizController  (/tickets, /faq, /quiz)
 @Module({
   imports: [ConfigModule.forRoot({ isGlobal: true })],
-  controllers: [HealthController, CatalogController, BookingController],
+  controllers: [HealthController, CatalogController, BookingController, SupportQuizController],
   providers: [GatewayService],
 })
 export class AppModule {}

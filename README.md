@@ -11,6 +11,9 @@ Clinic booking system for the CS425 team project. This repo contains **M1 (Catal
 | `backend/schedule-slots-service` | M2 | Yes (microservice 2, `slots_db`, WebSocket) |
 | `backend/api-gateway` | Team gateway, owned by M2. Everyone adds a controller | No |
 | `docs/M1-documentation.md`, `docs/M2-documentation.md` | M1, M2 | Yes (the 10 required sections) |
+| `backend/support-tickets-service` | M5 | Yes (`support_db`, long polling) |
+| `backend/health-quiz-service` | M5 | Yes (`quiz_db`) |
+| `docs/M5-documentation.md` | M5 | Yes |
 
 Same stack and versions as the labs: NestJS 12 (native ESM, `.js` imports, Node 24), native `mongodb` driver on Atlas, Next.js 16.
 
@@ -24,6 +27,8 @@ Same stack and versions as the labs: NestJS 12 (native ESM, `.js` imports, Node 
 | medical-services-service | 4102 |
 | appointments-service | 4201 |
 | schedule-slots-service (HTTP + WebSocket) | 4202 |
+| support-tickets-service (M5) | 4501 |
+| health-quiz-service (M5) | 4502 |
 
 Teammates: please use 42xx (M2), 43xx (M3), … so nothing collides.
 
