@@ -63,11 +63,12 @@ export default function BookPage() {
 
   // 3) One socket per token. The token goes in the handshake so the server knows who locks what.
   useEffect(() => {
-    const socket = io(`${SLOTS_WS_URL}/slots`, { auth: token ? { token } : {}, transports: ['websocket'] });
+    const socket = io(`${SLOTS_WS_URL}/slots`, { auth: token ? { token } : {}, transports: ['websocket'], reconnectionAttempts: 3 });
     socketRef.current = socket;
     socket.on('connect', () => { setConnected(true); setError(''); });
     socket.on('disconnect', () => setConnected(false));
-    socket.on('connect_error', err => { setConnected(false); setError(`WebSocket: ${err.message}`); });
+    // No WebSocket (e.g. Vercel): do not show an error, the REST polling below keeps the page working.
+    socket.on('connect_error', () => setConnected(false));
     socket.on('auth:error', (msg: string) => setError(msg));
     // The server pushes every change for the room we joined.
     socket.on('slot:updated', (slot: Slot) => setSlots(prev => (prev[slot.id] ? { ...prev, [slot.id]: slot } : prev)));
@@ -93,6 +94,18 @@ export default function BookPage() {
     return () => { socket?.off('connect', join); };
   }, [join, token]);
 
+  // 5) REST fallback: load the slots over HTTP and refresh every 3 s while the WebSocket is not connected.
+  useEffect(() => {
+    if (connected || !doctorId || !date) return;
+    let stop = false;
+    const load = () => api<Slot[]>(`/slots?doctorId=${doctorId}&date=${date}`, { cache: 'no-store' })
+      .then(rows => { if (!stop) setSlots(Object.fromEntries(rows.map(s => [s.id, s]))); })
+      .catch(err => { if (!stop) setError((err as Error).message); });
+    load();
+    const t = setInterval(load, 3000);
+    return () => { stop = true; clearInterval(t); };
+  }, [connected, doctorId, date]);
+
   const list = useMemo(() => Object.values(slots).sort((a, b) => a.start.localeCompare(b.start)), [slots]);
   const mine = list.find(s => s.status === 'locked' && me && s.lockedBy === me.sub) ?? null;
   const secondsLeft = mine?.lockExpiresAt ? Math.max(0, Math.round((Date.parse(mine.lockExpiresAt) - now) / 1000)) : 0;
@@ -100,9 +113,15 @@ export default function BookPage() {
   function clickSlot(slot: Slot) {
     setInfo(''); setError('');
     const socket = socketRef.current;
-    if (!socket) return;
     if (!me) { setError('Save a patient token first (only logged-in patients can hold a slot).'); return; }
     const event = mine?.id === slot.id ? 'unlock' : 'lock';
+    if (!socket || !connected) {
+      // REST fallback (no WebSocket available)
+      authApi<Slot>(`/slots/${slot.id}/${event}`, { method: 'POST', body: '{}' })
+        .then(s => setSlots(prev => ({ ...prev, [s.id]: s })))
+        .catch(err => setError((err as Error).message));
+      return;
+    }
     socket.emit(event, { slotId: slot.id }, (ack: Ack<{ slot: Slot | null }>) => {
       if (!ack.ok) setError(ack.error);
       else if (ack.slot) setSlots(prev => ({ ...prev, [ack.slot!.id]: ack.slot! }));
@@ -186,7 +205,7 @@ export default function BookPage() {
           <section className="panel">
             <div className="section-head">
               <h2>2. Day and time</h2>
-              <span className={`status ${connected ? 'online' : ''}`}>{connected ? '● Live' : '○ Connecting…'}</span>
+              <span className={`status ${connected ? 'online' : ''}`}>{connected ? '● Live' : '○ Auto-refresh (HTTP)'}</span>
             </div>
             {!doctor ? <p className="muted">Choose a doctor first.</p> : (
               <>

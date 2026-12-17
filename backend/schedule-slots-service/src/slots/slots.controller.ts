@@ -1,8 +1,9 @@
 import {
-  Body, Controller, DefaultValuePipe, Get, Param, ParseIntPipe, Post, Query, UseGuards, UseInterceptors,
+  Body, Controller, DefaultValuePipe, Get, Param, ParseIntPipe, Post, Query, Req, UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import { Roles } from '../common/decorators/roles.decorator.js';
-import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
+import type { Request } from 'express';
+import { JwtAuthGuard, type JwtUser } from '../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
 import { LoggingInterceptor } from '../common/interceptors/logging.interceptor.js';
 import { ParseDatePipe } from '../common/pipes/parse-date.pipe.js';
@@ -38,6 +39,22 @@ export class SlotsController {
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.slots.findOne(id);
+  }
+
+  // REST fallback for hosts without WebSockets (e.g. Vercel): same locking, over plain HTTP.
+  // Locks are atomic in MongoDB, so two patients can never hold the same slot.
+  @Post(':id/lock')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('patient')
+  lock(@Param('id') id: string, @Req() req: Request & { user: JwtUser }) {
+    return this.slots.lock(id, req.user.sub);
+  }
+
+  @Post(':id/unlock')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('patient')
+  unlock(@Param('id') id: string, @Req() req: Request & { user: JwtUser }) {
+    return this.slots.unlock(id, req.user.sub);
   }
 
   // Internal only (X-Internal-Secret): appointments-service books / releases.
