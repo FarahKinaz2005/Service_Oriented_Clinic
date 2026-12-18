@@ -11,6 +11,9 @@ Clinic booking system for the CS425 team project. This repo contains **M1 (Catal
 | `backend/schedule-slots-service` | M2 | Yes (microservice 2, `slots_db`, WebSocket) |
 | `backend/api-gateway` | Team gateway, owned by M2. Everyone adds a controller | No |
 | `docs/M1-documentation.md`, `docs/M2-documentation.md` | M1, M2 | Yes (the 10 required sections) |
+| `backend/payments-service` | M3 | Yes (microservice 1, `payments_db`, webhook) |
+| `backend/invoices-service` | M3 | Yes (microservice 2, `invoices_db`) |
+| `docs/M3-documentation.md` | M3 | Yes |
 | `backend/support-tickets-service` | M5 | Yes (`support_db`, long polling) |
 | `backend/health-quiz-service` | M5 | Yes (`quiz_db`) |
 | `docs/M5-documentation.md` | M5 | Yes |
@@ -27,6 +30,8 @@ Same stack and versions as the labs: NestJS 12 (native ESM, `.js` imports, Node 
 | medical-services-service | 4102 |
 | appointments-service | 4201 |
 | schedule-slots-service (HTTP + WebSocket) | 4202 |
+| payments-service (M3, webhook) | 4301 |
+| invoices-service (M3) | 4302 |
 | support-tickets-service (M5) | 4501 |
 | health-quiz-service (M5) | 4502 |
 
@@ -118,3 +123,20 @@ POST | PATCH | DELETE /medical-services[/:id]   admin
 - **Gateway:** copy `booking.controller.ts` as a pattern: one controller per member + your URLs in `SERVICES` in `gateway.service.ts`.
 - **No M2 needed to start:** M3 runs `node scripts/mock-m2-for-m3.mjs` (fake M2 on port 4201). M4 runs `node scripts/send-sample-events-to-m4.mjs http://localhost:4204` (sends the 3 real events to your service).
 - Full contract, payloads and troubleshooting: `docs/M2-documentation.md`, section 11. Local dev uses the default secrets from each `.env.example`; the deployed `INTERNAL_SECRET` is shared privately by M2.
+
+## M3 (Payments) — run and test
+
+1. `npm install` in `backend/payments-service` and `backend/invoices-service`, copy their `.env.example` → `.env`, put the Atlas password in both. Use the **same `JWT_SECRET`** and the **same `INTERNAL_SECRET`** as M2.
+2. Gateway `.env`: add `PAYMENTS_SERVICE_URL=http://localhost:4301` and `INVOICES_SERVICE_URL=http://localhost:4302`.
+3. Start order: invoices → payments → gateway → frontend. M2 can be the real appointments-service or `node scripts/mock-m2-for-m3.mjs`.
+   ```bash
+   cd backend/invoices-service && npm run start:dev
+   cd backend/payments-service && npm run start:dev
+   ```
+4. `http://localhost:4000/health` should show `payments` and `invoices` as `up`.
+5. `node scripts/make-dev-token.mjs patient 5`, then open `/checkout/1`. Test card `4242 4242 4242 4242` succeeds, `4000 0000 0000 0002` is declined.
+6. Webhook from the terminal (plays the payment provider, like Lab 7): `node scripts/fake-payment-provider.mjs 1 600` → `200`, add `--wrong-secret` → `401`.
+
+Pages: `/checkout/[appointmentId]` (CSR), `/invoices` (SSR), `/refund-policy` (SSG), `/pricing` (ISR).
+
+**Deploy:** both services on Vercel (webhooks are plain HTTP). Set `PAYMENT_WEBHOOK_URL` to `https://<payments>.vercel.app/webhooks/provider`. The webhook is not exposed on the gateway. Full details in `docs/M3-documentation.md`.
