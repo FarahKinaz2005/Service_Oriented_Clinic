@@ -15,7 +15,10 @@ const SERVICES = {
   // M5
   'support-tickets': 'SUPPORT_SERVICE_URL',
   'health-quiz': 'QUIZ_SERVICE_URL',
-  // M3, M4, M6: add yours here, plus a controller like booking.controller.ts
+  // M3 Payments
+  payments: 'PAYMENTS_SERVICE_URL',
+  invoices: 'INVOICES_SERVICE_URL',
+  // M4, M6: add yours here, plus a controller like booking.controller.ts
 } as const;
 export type ServiceName = keyof typeof SERVICES;
 
