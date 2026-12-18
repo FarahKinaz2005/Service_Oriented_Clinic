@@ -23,7 +23,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <Link href="/quiz">Health quiz</Link>
             <Link href="/support">Support</Link>
             <Link href="/faq">FAQ</Link>
-            {/* M3, M4, M6: add your pages here */}
+            <Link href="/pricing">Pricing</Link>
+            <Link href="/invoices">Invoices</Link>
+            {/* M4, M6: add your pages here */}
           </nav>
         </header>
         <main className="container">{children}</main>
