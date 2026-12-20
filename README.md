@@ -140,3 +140,17 @@ POST | PATCH | DELETE /medical-services[/:id]   admin
 Pages: `/checkout/[appointmentId]` (CSR), `/invoices` (SSR), `/refund-policy` (SSG), `/pricing` (ISR).
 
 **Deploy:** both services on Vercel (webhooks are plain HTTP). Set `PAYMENT_WEBHOOK_URL` to `https://<payments>.vercel.app/webhooks/provider`. The webhook is not exposed on the gateway. Full details in `docs/M3-documentation.md`.
+
+
+## Auth Service (login / signup)
+
+`backend/auth-service` (port 4001, database `auth_db`) is the only service that **signs** the JWT. Every other service only verifies it with the same `JWT_SECRET`.
+
+- `POST /auth/register` `{ name, email, password }` creates a **patient** and returns `{ token, user }`.
+- `POST /auth/login` `{ email, password }` returns `{ token, user }`.
+- `GET /auth/me` (token) returns the account.
+- `POST /auth/users` and `GET /auth/users` (admin only): create doctor / admin accounts (`role: "doctor"` needs `doctorId` from M1) and list accounts.
+- Token payload: `sub` (user id, starts at 1000), `name`, `email`, `role`, `doctorId` (doctors only). Valid 24 hours.
+- Optional first admin: set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the auth-service `.env` (created at startup if no admin exists).
+- Frontend: `/login` and `/signup`; the nav shows the logged-in user and Logout. `scripts/make-dev-token.mjs` still works for tests.
+- Gateway: add `AUTH_SERVICE_URL` (see `backend/api-gateway/.env.example`).

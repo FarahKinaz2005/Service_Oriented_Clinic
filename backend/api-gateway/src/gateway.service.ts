@@ -6,6 +6,8 @@ import type { Request, Response as ExpressResponse } from 'express';
 
 // Only predefined destinations can be reached through the gateway.
 const SERVICES = {
+  // Auth (login / signup, issues the JWT every other service verifies)
+  auth: 'AUTH_SERVICE_URL',
   // M1 Catalog
   doctors: 'DOCTORS_SERVICE_URL',
   'medical-services': 'MEDICAL_SERVICES_URL',
