@@ -73,6 +73,7 @@ export function saveToken(token: string) {
   document.cookie = t
     ? `token=${encodeURIComponent(t)}; path=/; max-age=${60 * 60 * 24}; SameSite=Lax`
     : 'token=; path=/; max-age=0';
+  window.dispatchEvent(new Event('token-changed')); // lets the nav (AuthLinks) update at once
 }
 
 export function readToken() {

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { AuthLinks } from '../components/AuthLinks';
 import './globals.css';
 
 export const metadata = {
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <Link href="/faq">FAQ</Link>
             <Link href="/pricing">Pricing</Link>
             <Link href="/invoices">Invoices</Link>
+            <AuthLinks />
             {/* M4, M6: add your pages here */}
           </nav>
         </header>
