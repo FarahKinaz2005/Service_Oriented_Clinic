@@ -78,4 +78,9 @@ Variables: MONGODB_URI, MONGODB_DB_NAME, JWT_SECRET, INTERNAL_SECRET, PRODUCTS_S
 ## 10. Run and test
 Run `npm install` and `npm run start:dev` in auth, products, orders, support-tickets and gateway, then `npm run dev` in frontend. Order on /pharmacy, click Pay (demo), then deliver as admin.
 
-Screenshots: TODO (pharmacy, my orders, about, tracking at each status, support ticket)
+Screenshots:
+![Pharmacy](screenshots/m6-pharmacy.png)
+![My orders](screenshots/m6-orders.png)
+![About](screenshots/m6-about.png)
+![Tracking](screenshots/m6-tracking.png)
+![Support ticket](screenshots/m6-support.png)
