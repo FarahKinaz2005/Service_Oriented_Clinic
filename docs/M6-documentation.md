@@ -1,4 +1,7 @@
-# M6 Pharmacy: Documentation
+# CS425 Team Project: M6 Documentation (Pharmacy)
+
+**Student:** Julia Maher · **ID:** 245415
+**Project:** CS425 Clinic · 
 
 ## 1. Overview
 - **products-service** (port 4601, `products_db`): the list of medicines and their prices. Admin can add products.
