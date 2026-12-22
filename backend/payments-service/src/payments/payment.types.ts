@@ -23,6 +23,7 @@ export type Payment = {
   updatedAt: string;
   paidAt: string | null;
   refundedAt: string | null;
+  processingUntil?: string | null; // short lock while a pay request is running
 };
 
 // What the payment provider sends to POST /webhooks/provider.

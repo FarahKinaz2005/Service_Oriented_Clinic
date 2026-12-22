@@ -46,10 +46,11 @@ export class PaymentsService {
     }
 
     const existing = await this.payments.findOne(
-      { appointmentId: a.id, status: { $in: ['pending', 'failed', 'paid'] } },
+      { appointmentId: a.id },
       { sort: { id: -1 }, projection: { _id: 0 } },
     );
-    if (existing?.status === 'paid') return existing; // the page shows "already paid" + the invoice
+    // Already finished: the page shows "paid" + the invoice, or "refunded" + the reason.
+    if (existing?.status === 'paid' || existing?.status === 'refunded') return existing;
     if (a.status !== 'pending_payment') {
       throw new ConflictException(`Appointment #${a.id} is ${a.status.replace('_', ' ')}, there is nothing to pay`);
     }
@@ -94,50 +95,72 @@ export class PaymentsService {
     const [mm, yy] = dto.expiry.split('/').map(Number);
     if (new Date(2000 + yy, mm) <= new Date()) throw new BadRequestException('Card expired');
 
-    await this.payments.updateOne(
-      { id },
-      { $set: { status: 'pending', failureReason: null, updatedAt: new Date().toISOString() }, $inc: { attempts: 1 } },
+    // Atomic lock: only ONE pay request at a time per payment (a double click cannot charge twice).
+    // The lock expires after 30 s in case the request dies half way.
+    const now = new Date();
+    const locked = await this.payments.updateOne(
+      {
+        id, status: { $in: ['pending', 'failed'] },
+        $or: [{ processingUntil: null }, { processingUntil: { $exists: false } }, { processingUntil: { $lt: now.toISOString() } }],
+      },
+      {
+        $set: { status: 'pending', failureReason: null, processingUntil: new Date(now.getTime() + 30_000).toISOString(), updatedAt: now.toISOString() },
+        $inc: { attempts: 1 },
+      },
     );
+    if (locked.modifiedCount === 0) throw new ConflictException(`Payment ${p.paymentId} is already being processed`);
 
-    // The provider answers through our webhook (POST /webhooks/provider), not through this call.
-    await this.provider.charge({ ...p, status: 'pending' }, dto.cardNumber);
+    try {
+      // The provider answers through our webhook (POST /webhooks/provider), not through this call.
+      await this.provider.charge({ ...p, status: 'pending' }, dto.cardNumber);
+    } finally {
+      await this.payments.updateOne({ id }, { $set: { processingUntil: null } });
+    }
     return this.findOneRaw(id); // already updated by the webhook
   }
 
   // ---------- 3. Webhook: the provider tells us the result ----------
 
   async handleProviderEvent(event: ProviderEventDto) {
-    // A provider may send the same event more than once: handle it only the first time.
-    if (await this.events.findOne({ eventId: event.eventId })) {
-      return { received: true, duplicate: true };
-    }
-
     const p = await this.findOneRaw(Number(event.paymentId.slice(4)));
     if (event.amount !== p.amount) {
       throw new BadRequestException(`Amount ${event.amount} does not match payment ${p.paymentId} (${p.amount})`);
     }
 
-    let result: string;
-    if (p.status === 'paid' || p.status === 'refunded') {
-      result = `ignored: payment already ${p.status}`;
-    } else if (event.type === 'payment.failed') {
-      await this.setStatus(p.id, 'failed', { failureReason: event.failureReason ?? 'Payment failed', cardLast4: event.cardLast4 ?? null });
-      await this.appointments
-        .reportPayment({ appointmentId: p.appointmentId, paymentId: p.paymentId, status: 'failed', amount: p.amount })
-        .catch(err => this.logger.warn(`M2 not told about failed ${p.paymentId}: ${(err as Error).message}`));
-      result = 'failed';
-    } else {
-      result = await this.applySuccess(p, event.cardLast4 ?? null);
-    }
-
+    // A provider may send the same event more than once, even at the same moment.
+    // Claim the eventId first: the unique index lets only ONE request through.
     try {
       await this.events.insertOne({
         eventId: event.eventId, type: event.type, paymentId: event.paymentId, amount: event.amount,
-        result, receivedAt: new Date().toISOString(),
+        result: 'processing', receivedAt: new Date().toISOString(),
       });
     } catch (err) {
-      if (!(err instanceof MongoServerError && err.code === 11000)) throw err; // 11000 = same event at the same time
+      if (err instanceof MongoServerError && err.code === 11000) return { received: true, duplicate: true };
+      throw err;
     }
+
+    let result: string;
+    try {
+      if (p.status === 'paid' || p.status === 'refunded') {
+        result = `ignored: payment already ${p.status}`;
+      } else if (event.type === 'payment.failed') {
+        await this.payments.updateOne(
+          { id: p.id, status: { $in: ['pending', 'failed'] } },
+          { $set: { status: 'failed', failureReason: event.failureReason ?? 'Payment failed', cardLast4: event.cardLast4 ?? null, updatedAt: new Date().toISOString() } },
+        );
+        await this.appointments
+          .reportPayment({ appointmentId: p.appointmentId, paymentId: p.paymentId, status: 'failed', amount: p.amount })
+          .catch(err => this.logger.warn(`M2 not told about failed ${p.paymentId}: ${(err as Error).message}`));
+        result = 'failed';
+      } else {
+        result = await this.applySuccess(p, event.cardLast4 ?? null);
+      }
+    } catch (err) {
+      // Nothing was applied (e.g. M2 is down): forget the event so the provider's retry is handled.
+      await this.events.deleteOne({ eventId: event.eventId });
+      throw err;
+    }
+    await this.events.updateOne({ eventId: event.eventId }, { $set: { result } });
 
     this.logger.log(`[Webhook] ${event.type} for ${event.paymentId} (${event.amount} EGP) -> ${result}`);
     const updated = await this.findOneRaw(p.id);
@@ -152,9 +175,10 @@ export class PaymentsService {
       // 409 = the appointment was cancelled before the money arrived: refund it at once.
       if (err instanceof HttpException && err.getStatus() === 409) {
         const now = new Date().toISOString();
-        await this.setStatus(p.id, 'refunded', {
-          cardLast4, paidAt: now, refundedAt: now, refundReason: 'Appointment was cancelled before the payment arrived',
-        });
+        await this.payments.updateOne(
+          { id: p.id, status: { $in: ['pending', 'failed'] } },
+          { $set: { status: 'refunded', cardLast4, paidAt: now, refundedAt: now, refundReason: 'Appointment was cancelled before the payment arrived', updatedAt: now } },
+        );
         await this.appointments
           .reportPayment({ appointmentId: p.appointmentId, paymentId: p.paymentId, status: 'refunded', amount: p.amount })
           .catch(e => this.logger.warn(`M2 not told about refund ${p.paymentId}: ${(e as Error).message}`));
@@ -164,7 +188,13 @@ export class PaymentsService {
       throw err; // M2 down (503): nothing is saved, so the provider's retry will work later
     }
 
-    await this.setStatus(p.id, 'paid', { cardLast4, paidAt: new Date().toISOString() });
+    // Only pending/failed -> paid: a payment is never marked paid twice.
+    const now = new Date().toISOString();
+    const done = await this.payments.updateOne(
+      { id: p.id, status: { $in: ['pending', 'failed'] } },
+      { $set: { status: 'paid', cardLast4, paidAt: now, updatedAt: now } },
+    );
+    if (done.modifiedCount === 0) return 'ignored: payment already finished';
 
     // INSIDE M3: create the invoice. If invoices-service is down the payment stays paid;
     // the invoice is created later by POST /payments/:id/invoice.
@@ -192,7 +222,11 @@ export class PaymentsService {
     const p = await this.findOneRaw(id);
     if (p.status !== 'paid') throw new ConflictException(`Only paid payments can be refunded (${p.paymentId} is ${p.status})`);
 
-    await this.setStatus(id, 'refunded', { refundReason: reason ?? 'Refunded by the clinic', refundedAt: new Date().toISOString() });
+    const done = await this.payments.updateOne(
+      { id, status: 'paid' },
+      { $set: { status: 'refunded', refundReason: reason ?? 'Refunded by the clinic', refundedAt: new Date().toISOString(), updatedAt: new Date().toISOString() } },
+    );
+    if (done.modifiedCount === 0) throw new ConflictException(`Payment ${p.paymentId} was refunded already`);
     await this.appointments
       .reportPayment({ appointmentId: p.appointmentId, paymentId: p.paymentId, status: 'refunded', amount: p.amount })
       .catch(err => this.logger.warn(`M2 not told about refund ${p.paymentId}: ${(err as Error).message}`));
@@ -238,10 +272,6 @@ export class PaymentsService {
     const p = await this.payments.findOne({ id }, { projection: { _id: 0 } });
     if (!p) throw new NotFoundException(`Payment ${id} not found`);
     return p;
-  }
-
-  private setStatus(id: number, status: PaymentStatus, extra: Partial<Payment> = {}) {
-    return this.payments.updateOne({ id }, { $set: { status, ...extra, updatedAt: new Date().toISOString() } });
   }
 
   private assertCanSee(p: Payment, user: JwtUser) {
