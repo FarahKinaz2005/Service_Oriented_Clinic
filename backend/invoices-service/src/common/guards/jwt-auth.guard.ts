@@ -2,6 +2,7 @@ import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
+import { timingSafeEqual } from 'node:crypto';
 
 export type JwtUser = {
   sub: number; email?: string; name?: string;
@@ -22,7 +23,8 @@ export class JwtAuthGuard implements CanActivate {
     const internal = req.headers['x-internal-secret'];
     const secret = this.config.get<string>('INTERNAL_SECRET');
     if (internal) {
-      if (secret && internal === secret) {
+      if (secret && typeof internal === 'string' && internal.length === secret.length &&
+        timingSafeEqual(Buffer.from(internal), Buffer.from(secret))) {
         req.user = { sub: 0, name: 'internal service', role: 'service' };
         return true;
       }

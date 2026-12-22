@@ -29,6 +29,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       await payments.createIndex({ patientId: 1 });
       // Every webhook event is stored once: a repeated event (provider retry) is detected and ignored.
       await this.collection('webhook_events').createIndex({ eventId: 1 }, { unique: true });
+      await this.collection('webhook_events').createIndex({ paymentId: 1 }); // GET /payments/:id/events
 
       const last = await payments.findOne({}, { sort: { id: -1 } });
       await this.collection<{ _id: string; value: number }>('counters').updateOne(

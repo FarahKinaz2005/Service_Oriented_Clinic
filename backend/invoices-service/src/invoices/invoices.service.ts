@@ -38,7 +38,16 @@ export class InvoicesService {
       issuedAt: now.toISOString(),
       refundedAt: null,
     };
-    await this.invoices.insertOne({ ...invoice });
+    try {
+      await this.invoices.insertOne({ ...invoice });
+    } catch (err) {
+      // Same payment at the same moment: the unique index on paymentId stopped the 2nd insert. Return the 1st.
+      if ((err as { code?: number }).code === 11000) {
+        const first = await this.invoices.findOne({ paymentId: dto.paymentId }, { projection: { _id: 0 } });
+        if (first) return { created: false, invoice: first };
+      }
+      throw err;
+    }
     return { created: true, invoice };
   }
 
