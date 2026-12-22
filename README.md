@@ -17,6 +17,9 @@ Clinic booking system for the CS425 team project. This repo contains **M1 (Catal
 | `backend/support-tickets-service` | M5 | Yes (`support_db`, long polling) |
 | `backend/health-quiz-service` | M5 | Yes (`quiz_db`) |
 | `docs/M5-documentation.md` | M5 | Yes |
+| `backend/products-service` | M6 | Yes (`products_db`) |
+| `backend/orders-service` | M6 | Yes (`orders_db`, WebSocket) |
+| `docs/M6-documentation.md` | M6 | Yes |
 
 Same stack and versions as the labs: NestJS 12 (native ESM, `.js` imports, Node 24), native `mongodb` driver on Atlas, Next.js 16.
 
@@ -34,6 +37,8 @@ Same stack and versions as the labs: NestJS 12 (native ESM, `.js` imports, Node 
 | invoices-service (M3) | 4302 |
 | support-tickets-service (M5) | 4501 |
 | health-quiz-service (M5) | 4502 |
+| products-service (M6) | 4601 |
+| orders-service (HTTP + WebSocket, M6) | 4602 |
 
 Teammates: please use 42xx (M2), 43xx (M3), … so nothing collides.
 
@@ -154,3 +159,16 @@ Pages: `/checkout/[appointmentId]` (CSR), `/invoices` (SSR), `/refund-policy` (S
 - Optional first admin: set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the auth-service `.env` (created at startup if no admin exists).
 - Frontend: `/login` and `/signup`; the nav shows the logged-in user and Logout. `scripts/make-dev-token.mjs` still works for tests.
 - Gateway: add `AUTH_SERVICE_URL` (see `backend/api-gateway/.env.example`).
+
+## M6 (Pharmacy): run and test
+
+Services: `backend/products-service` (port 4601, `products_db`) and `backend/orders-service` (port 4602, `orders_db`, WebSocket).
+
+1. Run `npm install` in both, and copy `.env.example` to `.env`.
+2. Gateway `.env`: add `PRODUCTS_SERVICE_URL` and `ORDERS_SERVICE_URL`.
+3. Frontend `.env.local`: add `NEXT_PUBLIC_ORDERS_WS_URL=http://localhost:4602`.
+4. Start auth, products, orders, support-tickets, the gateway and the frontend.
+
+Pages: `/orders/[id]/track` (CSR), `/orders` (SSR), `/pharmacy/about` (SSG), `/pharmacy` (ISR).
+Deploy: products-service on Vercel, orders-service on Render.
+Details: `docs/M6-documentation.md`.
