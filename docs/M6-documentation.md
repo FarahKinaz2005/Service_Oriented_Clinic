@@ -1,7 +1,7 @@
 # CS425 Team Project: M6 Documentation (Pharmacy)
 
 **Student:** Julia Maher · **ID:** 245415
-**Project:** CS425 Clinic · 
+**Project:** CS425 Clinic  **GitHub:** https://github.com/FarahKinaz2005/Service_Oriented_Clinic
 
 ## 1. Overview
 - **products-service** (port 4601, `products_db`): the list of medicines and their prices. Admin can add products.
